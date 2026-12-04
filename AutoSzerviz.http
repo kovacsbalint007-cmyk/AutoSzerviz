@@ -1,0 +1,6 @@
+@AutoSzerviz_HostAddress = http://localhost:5279
+
+GET {{AutoSzerviz_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

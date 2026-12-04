@@ -1,0 +1,428 @@
+﻿<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bálint Autószerviz</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            line-height: 1.5;
+            background: #f3f4f6;
+            color: #222;
+        }
+
+        header, footer {
+            padding: 20px;
+            background: #263547;
+            color: white;
+        }
+
+        h1, h2 {
+            margin-top: 0;
+        }
+
+        header p, footer p {
+            margin-bottom: 0;
+        }
+
+        nav {
+            margin-top: 15px;
+        }
+
+            nav a {
+                margin-right: 20px;
+                color: white;
+            }
+
+        main {
+            max-width: 1150px;
+            margin: auto;
+            padding: 20px;
+        }
+
+        section {
+            margin-bottom: 24px;
+            padding: 20px;
+            background: white;
+            border: 1px solid #ccc;
+        }
+
+        .informaciok {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 25px;
+        }
+
+            .informaciok div {
+                flex: 1;
+                min-width: 220px;
+            }
+
+        .tablazat {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border: 1px solid #999;
+            padding: 10px;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        th {
+            background: #e0e7ef;
+        }
+
+        tbody tr:nth-child(even) {
+            background: #f5f7fa;
+        }
+
+        td img {
+            display: block;
+            width: 140px;
+            height: 85px;
+            object-fit: contain;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        input {
+            width: 100%;
+            max-width: 420px;
+            padding: 10px;
+            border: 1px solid #888;
+            font: inherit;
+        }
+
+        button {
+            padding: 9px 16px;
+            margin-top: 10px;
+            cursor: pointer;
+            font: inherit;
+        }
+
+        #hiba {
+            color: #a00000;
+        }
+
+        .forras {
+            font-size: 13px;
+            color: #555;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>Bálint Autószerviz</h1>
+        <p>Autók és javítások nyilvántartása</p>
+
+        <nav>
+            <a href="#autok">Autók</a>
+            <a href="#munkalapok">Munkalapok</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="informaciok">
+            <div>
+                <h2>Budapesti időjárás</h2>
+                <p id="idojaras">Betöltés...</p>
+                <p class="forras">
+                    Forrás:
+                    <a href="https://open-meteo.com/">Open-Meteo</a>
+                </p>
+            </div>
+
+            <div>
+                <h2>Euróárfolyam</h2>
+                <p id="arfolyam">Betöltés...</p>
+                <p class="forras">
+                    Referenciaárfolyam:
+                    <a href="https://frankfurter.dev/">Frankfurter</a>
+                </p>
+            </div>
+        </section>
+
+        <p id="hiba" role="alert"></p>
+        <p id="betoltes" role="status">Adatok betöltése...</p>
+
+        <button id="frissites" type="button">Adatok frissítése</button>
+
+        <section id="autok">
+            <h2>Ügyfeleink autói</h2>
+
+            <label for="kereso">Autó keresése</label>
+            <input id="kereso"
+                   type="search"
+                   placeholder="Rendszám, márka vagy modell">
+
+            <p id="talalat" role="status"></p>
+
+            <div class="tablazat">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Kép</th>
+                            <th>Rendszám</th>
+                            <th>Márka</th>
+                            <th>Modell</th>
+                        </tr>
+                    </thead>
+                    <tbody id="autoLista"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="munkalapok">
+            <h2>Munkalapok</h2>
+
+            <div class="tablazat">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Azonosító</th>
+                            <th>Autó</th>
+                            <th>Javítás</th>
+                            <th>Dátum</th>
+                            <th>Ár (Ft)</th>
+                            <th>Ár (EUR, tájékoztató)</th>
+                            <th>Állapot</th>
+                        </tr>
+                    </thead>
+                    <tbody id="munkalapLista"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>Oktatási célú alkalmazás, fiktív ügyfél- és javítási adatokkal.</p>
+    </footer>
+
+    <script>
+        
+
+        let autok = [];
+        let munkalapok = [];
+        let euroArfolyam = null;
+
+        const elem = id => document.getElementById(id);
+
+        const helyorzo =
+            "data:image/svg+xml;charset=utf-8," +
+            encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="170" viewBox="0 0 280 170">' +
+                '<rect width="280" height="170" fill="#eef1f5"/>' +
+                '<path d="M35 105V85H65L90 55H185L210 85H245V115H35Z" fill="#6b819b"/>' +
+                '<path d="M96 62H135V83H79ZM143 62H180L197 83H143Z" fill="#dbe8f5"/>' +
+                '<circle cx="80" cy="112" r="18" fill="#263547"/>' +
+                '<circle cx="208" cy="112" r="18" fill="#263547"/>' +
+                '<text x="140" y="156" text-anchor="middle" font-family="Arial" font-size="13">Autókép helye</text>' +
+                '</svg>'
+            );
+
+        async function leker(url) {
+            const valasz = await fetch(url, {
+                signal: AbortSignal.timeout(60000)
+            });
+
+            if (!valasz.ok) {
+                throw new Error("Sikertelen lekérés: HTTP " + valasz.status);
+            }
+
+            return await valasz.json();
+        }
+
+        function cella(sor, ertek) {
+            const ujCella = sor.insertCell();
+            ujCella.textContent = ertek;
+            return ujCella;
+        }
+
+        // DOM-feltöltés: adatbázisból kapott szövegek és képek.
+        function autokMegjelenitese() {
+            elem("autoLista").replaceChildren();
+
+            for (const auto of autok) {
+                const sor = elem("autoLista").insertRow();
+                const kep = document.createElement("img");
+
+                kep.alt = auto.marka + " " + auto.modell;
+
+                kep.onerror = function () {
+                    this.onerror = null;
+                    this.alt += " – képes helyőrző";
+                    this.src = helyorzo;
+                };
+
+                kep.src = auto.kepUrl || helyorzo;
+
+                cella(sor, "").appendChild(kep);
+                cella(sor, auto.rendszam);
+                cella(sor, auto.marka);
+                cella(sor, auto.modell);
+            }
+
+            autokSzurese();
+        }
+
+        function munkalapokMegjelenitese() {
+            elem("munkalapLista").replaceChildren();
+
+            for (const munka of munkalapok) {
+                const sor = elem("munkalapLista").insertRow();
+                const auto = autok.find(a => a.id === munka.autoId);
+
+                cella(sor, munka.id);
+                cella(sor, auto ? auto.rendszam : munka.autoId);
+                cella(sor, munka.leiras);
+                cella(sor, munka.datum);
+                cella(sor, munka.ar.toLocaleString("hu-HU"));
+
+                cella(
+                    sor,
+                    euroArfolyam
+                        ? (munka.ar / euroArfolyam).toLocaleString(
+                            "hu-HU",
+                            { maximumFractionDigits: 2 }
+                        )
+                        : "Nem elérhető"
+                );
+
+                cella(
+                    sor,
+                    munka.elkeszult ? "Elkészült" : "Folyamatban"
+                );
+            }
+        }
+
+        // Az adatbetöltésen túli JavaScript-funkció: keresés.
+        function autokSzurese() {
+            const keresett = elem("kereso").value
+                .trim()
+                .toLocaleLowerCase("hu-HU");
+
+            let darab = 0;
+
+            for (const sor of elem("autoLista").rows) {
+                sor.hidden = !sor.textContent
+                    .toLocaleLowerCase("hu-HU")
+                    .includes(keresett);
+
+                if (!sor.hidden) {
+                    darab++;
+                }
+            }
+
+            elem("talalat").textContent = darab + " találat";
+        }
+
+        async function adatokBetoltese() {
+            elem("hiba").textContent = "";
+            elem("betoltes").textContent = "Adatok betöltése...";
+            elem("frissites").disabled = true;
+
+            try {
+                const adatok = await Promise.all([
+                    leker("/api/Szerviz/autok"),
+                    leker("/api/Szerviz/munkalapok")
+                ]);
+
+                autok = adatok[0];
+                munkalapok = adatok[1];
+
+                autokMegjelenitese();
+                munkalapokMegjelenitese();
+
+                elem("betoltes").textContent =
+                    autok.length + " autó, " +
+                    munkalapok.length + " munkalap.";
+            } catch (hiba) {
+                elem("hiba").textContent =
+                    "Az adatbázis adatai nem tölthetők be. " +
+                    hiba.message;
+
+                elem("betoltes").textContent =
+                    "Az adatok frissítése sikertelen.";
+            } finally {
+                elem("frissites").disabled = false;
+            }
+        }
+
+        async function idojarasBetoltese() {
+            try {
+                const adat = await leker(
+                    "https://api.open-meteo.com/v1/forecast" +
+                    "?latitude=47.4979&longitude=19.0402" +
+                    "&current=temperature_2m&timezone=Europe%2FBudapest"
+                );
+
+                if (!Number.isFinite(adat.current?.temperature_2m)) {
+                    throw new Error();
+                }
+
+                elem("idojaras").textContent =
+                    adat.current.temperature_2m + " °C";
+            } catch {
+                elem("idojaras").textContent =
+                    "Az időjárás jelenleg nem elérhető.";
+            }
+        }
+
+        async function arfolyamBetoltese() {
+            try {
+                const adat = await leker(
+                    "https://api.frankfurter.dev/v2/rate/eur/huf"
+                );
+
+                if (!Number.isFinite(adat.rate) || adat.rate <= 0) {
+                    throw new Error();
+                }
+
+                euroArfolyam = adat.rate;
+
+                elem("arfolyam").textContent =
+                    "1 EUR = " +
+                    adat.rate.toLocaleString(
+                        "hu-HU",
+                        { maximumFractionDigits: 2 }
+                    ) +
+                    " Ft (" + adat.date + ")";
+
+                munkalapokMegjelenitese();
+            } catch {
+                elem("arfolyam").textContent =
+                    "Az árfolyam jelenleg nem elérhető.";
+            }
+        }
+
+        elem("kereso").addEventListener("input", autokSzurese);
+        elem("frissites").addEventListener("click", adatokBetoltese);
+
+        adatokBetoltese();
+        idojarasBetoltese();
+        arfolyamBetoltese();
+    </script>
+</body>
+</html>
